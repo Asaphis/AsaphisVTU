@@ -13,7 +13,7 @@ import {
 } from '@/utils/authStorageMigation'
 
 // Import centralized BASE_URL configuration
-import { BASE_URL, API_ENDPOINTS, buildApiUrl } from './config/base-url'
+import { BASE_URL, API_ENDPOINTS, API_URL, buildApiUrl } from './config/base-url'
 
 // Keep these constants for backward compatibility and alternative backend logic
 const LOCAL_BACKEND = API_ENDPOINTS.LOCAL;
@@ -29,8 +29,10 @@ if (!envValidation.isValid) {
 const envConfig = getEnvironmentConfig()
 
 // Create an Axios instance with auto-detected configuration
+// NOTE: We use the versioned API URL so frontend paths like "/auth/login" map to
+// backend routes mounted under the API prefix (e.g. "/api/v1/auth/login").
 const api = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },

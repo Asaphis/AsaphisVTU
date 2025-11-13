@@ -11,7 +11,7 @@ class WalletController {
     async fundWallet(req, res) {
         try {
             const userId = req.user.id;
-            const { amount, method, metadata } = req.body;
+            const { amount, method: rawMethod, payment_method, metadata } = req.body;
 
             if (!amount || amount <= 0) {
                 return res.status(400).json(generateResponse(false, 'Invalid funding amount'));
@@ -20,6 +20,9 @@ class WalletController {
             if (amount < 100) {
                 return res.status(400).json(generateResponse(false, 'Minimum funding amount is ₦100'));
             }
+
+            // Support both `method` (backend) and `payment_method` (frontend)
+            const method = rawMethod || payment_method;
 
             if (!method) {
                 return res.status(400).json(generateResponse(false, 'Payment method is required'));
@@ -746,13 +749,24 @@ class WalletController {
     async getTransactionHistory(req, res) {
         try {
             const userId = req.user.id;
-            const { page = 1, limit = 20, type, start_date, end_date } = req.query;
+            const { page = 1, limit = 20, type, start_date, end_date, offset } = req.query;
 
             console.log('📋 Getting wallet transaction history:', userId);
 
+            // Support both page/limit (backend-native) and limit/offset (frontend)
+            let pageNumber = parseInt(page);
+            const pageLimit = parseInt(limit);
+
+            if (offset !== undefined) {
+                const off = parseInt(offset);
+                if (!isNaN(off) && pageLimit > 0) {
+                    pageNumber = Math.floor(off / pageLimit) + 1;
+                }
+            }
+
             const options = {
-                page: parseInt(page),
-                limit: parseInt(limit),
+                page: pageNumber,
+                limit: pageLimit,
                 type,
                 startDate: start_date,
                 endDate: end_date

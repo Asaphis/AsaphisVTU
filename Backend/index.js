@@ -45,6 +45,8 @@ const settingsRoutes = require('./routes/settings');
 const subdomainRoutes = require('./routes/subdomain');
 const statusRoutes = require('./routes/status');
 const statsRoutes = require('./routes/stats'); // ✅ NEW
+const servicesRoutes = require('./routes/services'); // ✅ NEW - Unified services adapter
+const userReferralRoutes = require('./routes/userReferral'); // ✅ NEW - User-centric referral API
 
 // Initialize Express app before any app.use calls
 const app = express();
@@ -161,13 +163,15 @@ app.get('/api/status', (req, res) => {
 const apiPrefix = config.server.apiPrefix;
 
 // Register Routes
-app.use(`${apiPrefix}`, authRoutes);
+// Auth routes mounted under /auth to match frontend calls like /auth/login
+app.use(`${apiPrefix}/auth`, authRoutes);
 app.use(`${apiPrefix}/user`, userRoutes); // ✅ NEW
 app.use(`${apiPrefix}/payment`, paymentRoutes); // ✅ NEW
 app.use(`${apiPrefix}/notifications`, notificationRoutes); // ✅ NEW
 app.use(`${apiPrefix}/wallet`, walletRoutes);
 app.use(webhookRoutes); // ✅ NEW - Webhooks (includes API prefix in route definition)
 app.use(`${apiPrefix}/vtu`, vtuRoutes);
+app.use(`${apiPrefix}/services`, servicesRoutes); // map /services/* used by frontend to VTU and related logic
 app.use(`${apiPrefix}/transactions`, transactionRoutes);
 app.use(`${apiPrefix}/reseller`, resellerRoutes);
 app.use(`${apiPrefix}/referrals`, referralRoutes);
@@ -176,6 +180,7 @@ app.use(`${apiPrefix}/settings`, settingsRoutes);
 app.use(`${apiPrefix}/subdomain`, subdomainRoutes);
 app.use(`${apiPrefix}/status`, statusRoutes);
 app.use(`${apiPrefix}/stats`, statsRoutes); // ✅ NEW - Statistics
+app.use(`${apiPrefix}/user/referral`, userReferralRoutes); // ✅ NEW - Frontend /user/referral/* endpoints
 
 // API Docs
 app.get(`${apiPrefix}/docs`, (req, res) => {

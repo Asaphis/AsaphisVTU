@@ -13,7 +13,8 @@ class TransactionController {
                 type, 
                 status, 
                 start_date, 
-                end_date 
+                end_date,
+                offset
             } = req.query;
 
             // Build query
@@ -25,7 +26,15 @@ class TransactionController {
 
             // Apply filters
             if (type) {
-                query = query.eq('type', type);
+                // Allow frontend-friendly type aliases (airtime, data, cable, electricity)
+                const typeMap = {
+                    airtime: 'airtime_purchase',
+                    data: 'data_purchase',
+                    cable: 'cable_purchase',
+                    electricity: 'electricity_purchase',
+                };
+                const dbType = typeMap[type] || type;
+                query = query.eq('type', dbType);
             }
 
             if (status) {
@@ -40,9 +49,19 @@ class TransactionController {
                 query = query.lte('created_at', end_date);
             }
 
-            // Apply pagination
-            const offset = (parseInt(page) - 1) * parseInt(limit);
-            query = query.range(offset, offset + parseInt(limit) - 1);
+            // Apply pagination (support both page/limit and limit/offset)
+            let pageNumber = parseInt(page);
+            const pageLimit = parseInt(limit);
+
+            if (offset !== undefined) {
+                const off = parseInt(offset);
+                if (!isNaN(off) && pageLimit > 0) {
+                    pageNumber = Math.floor(off / pageLimit) + 1;
+                }
+            }
+
+            const rangeOffset = (pageNumber - 1) * pageLimit;
+            query = query.range(rangeOffset, rangeOffset + pageLimit - 1);
 
             const { data: transactions, error, count } = await query;
 
@@ -76,22 +95,38 @@ if (transactions && transactions.length > 0) {
         }
     }
 
-    // Get transaction by ID
+    // Get transaction by ID or by reference
     async getTransaction(req, res) {
         try {
             const userId = req.user.id;
             const { id } = req.params;
 
             if (!id) {
-                return res.status(400).json(generateResponse(false, 'Transaction ID is required'));
+                return res.status(400).json(generateResponse(false, 'Transaction ID or reference is required'));
             }
 
-            const { data: transaction, error } = await supabase
+            // First try by numeric ID
+            let query = supabase
                 .from('transactions')
                 .select('*')
-                .eq('id', id)
                 .eq('user_id', userId)
+                .eq('id', id)
                 .single();
+
+            let { data: transaction, error } = await query;
+
+            // If not found by ID, try by payment_reference (string reference)
+            if ((error || !transaction) && isNaN(Number(id))) {
+                const refResult = await supabase
+                    .from('transactions')
+                    .select('*')
+                    .eq('user_id', userId)
+                    .eq('payment_reference', id)
+                    .single();
+
+                transaction = refResult.data;
+                error = refResult.error;
+            }
 
             if (error || !transaction) {
                 return res.status(404).json(generateResponse(false, 'Transaction not found'));
@@ -109,10 +144,23 @@ if (transactions && transactions.length > 0) {
     async getTransactionStats(req, res) {
         try {
             const userId = req.user.id;
-            const { period = '30' } = req.query; // days
+            let { period = '30' } = req.query; // can be days or keyword (week, month, year)
+
+            // Support named periods used by the frontend (week/month/year)
+            const periodMap = {
+                week: 7,
+                month: 30,
+                year: 365,
+            };
+
+            const normalized = typeof period === 'string' && periodMap[period]
+                ? periodMap[period]
+                : parseInt(period);
+
+            const days = isNaN(normalized) ? 30 : normalized;
 
             const startDate = new Date();
-            startDate.setDate(startDate.getDate() - parseInt(period));
+            startDate.setDate(startDate.getDate() - days);
 
             // Get transaction counts by type
             const { data: transactionCounts, error: countsError } = await supabase

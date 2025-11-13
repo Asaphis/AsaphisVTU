@@ -39,6 +39,7 @@ router.get('/', async (req, res) => {
 });
 
 // Get unread notification count
+// NOTE: Frontend expects `/notifications/unread-count`, so we support both
 router.get('/count', async (req, res) => {
     try {
         const userId = req.user.id;
@@ -57,6 +58,13 @@ router.get('/count', async (req, res) => {
         console.error('Get notification count error:', error);
         res.status(500).json(generateResponse(false, 'Internal server error'));
     }
+});
+
+// Alias: /notifications/unread-count -> same handler as /count
+router.get('/unread-count', (req, res, next) => {
+    // Delegate to /count logic above
+    req.url = '/count';
+    next();
 });
 
 // Mark notification as read
@@ -86,6 +94,7 @@ router.patch('/:id/read', async (req, res) => {
 });
 
 // Mark all notifications as read
+// NOTE: Frontend uses `/notifications/mark-all-read`, so provide an alias
 router.patch('/read-all', async (req, res) => {
     try {
         const userId = req.user.id;
@@ -104,6 +113,12 @@ router.patch('/read-all', async (req, res) => {
         console.error('Mark all notifications as read error:', error);
         res.status(500).json(generateResponse(false, 'Internal server error'));
     }
+});
+
+// Alias: /notifications/mark-all-read -> same handler as /read-all
+router.patch('/mark-all-read', (req, res, next) => {
+    req.url = '/read-all';
+    next();
 });
 
 // Delete notification
