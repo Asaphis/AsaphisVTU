@@ -1,0 +1,29 @@
+# General
+.DS_Store
+Thumbs.db
+*.log
+
+# Node / JS
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env*/
+.env
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+Desktop.ini
+.BIN/
